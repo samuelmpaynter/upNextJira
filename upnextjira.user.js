@@ -1,8 +1,10 @@
 // ==UserScript==
 // @name         Jira Up Next
 // @namespace    https://github.com/samuelmpaynter/upNextJira
-// @version      0.2.0
+// @version      0.2.1
 // @description  Adds an "Up Next" tab to Jira Cloud showing your open assigned tasks with priority, time remaining, time logged and last comment.
+// @updateURL    https://raw.githubusercontent.com/samuelmpaynter/upNextJira/main/upnextjira.user.js
+// @downloadURL  https://raw.githubusercontent.com/samuelmpaynter/upNextJira/main/upnextjira.user.js
 // @match        https://*.atlassian.net/*
 // @run-at       document-idle
 // @noframes
