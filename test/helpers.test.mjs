@@ -12,8 +12,10 @@ assert.strictEqual(fmtSeconds(30), '<1m');
 assert.strictEqual(fmtSeconds(60), '1m');
 assert.strictEqual(fmtSeconds(3600), '1h');
 assert.strictEqual(fmtSeconds(5400), '1h 30m');
-assert.strictEqual(fmtSeconds(36000), '1d 2h');
-assert.strictEqual(fmtSeconds(28800), '1d');
+assert.strictEqual(fmtSeconds(36000), '10h');
+assert.strictEqual(fmtSeconds(28800), '8h');
+assert.strictEqual(fmtSeconds(54000), '15h');
+assert.strictEqual(fmtSeconds(86400 + 1800), '24h 30m');
 
 // adfToText
 assert.strictEqual(adfToText(null), '');
@@ -100,3 +102,19 @@ assert.deepStrictEqual(
 assert.deepStrictEqual(remapClasses(['_short', 'plain'], [], true), ['_short', 'plain']);
 
 console.log('All helper tests passed');
+
+// sortRows
+{
+  const { sortRows } = require('../upnextjira.user.js');
+  const R = (idx, prio, cat, statusName, rem, log) => ({ idx, prio, cat, statusName, rem, log });
+  const rows = [R(0, 3, 1, 'In Progress', 3600, undefined), R(1, 1, 0, 'To Do', undefined, 60), R(2, 2, 0, 'Blocked', 7200, 30), R(3, 3, 0, 'To Do', 600, 90)];
+  const ids = (col, dir) => sortRows(rows, col, dir).map((r) => r.idx);
+  assert.deepStrictEqual(ids('priority', 'asc'), [1, 2, 0, 3]);
+  assert.deepStrictEqual(ids('priority', 'desc'), [0, 3, 2, 1]);
+  assert.deepStrictEqual(ids('status', 'asc'), [2, 1, 3, 0]);
+  assert.deepStrictEqual(ids('status', 'desc'), [0, 1, 3, 2]);
+  assert.deepStrictEqual(ids('remaining', 'asc'), [3, 0, 2, 1]); // missing last
+  assert.deepStrictEqual(ids('remaining', 'desc'), [2, 0, 3, 1]); // missing still last
+  assert.deepStrictEqual(ids('logged', 'asc'), [2, 1, 3, 0]);
+}
+console.log('Sort tests passed');

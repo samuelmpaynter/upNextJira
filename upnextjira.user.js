@@ -13,19 +13,41 @@
 
 // ---------- Pure helpers ----------
 
+// Durations are shown in hours and minutes only (no days: Jira's day length is configurable).
 function fmtSeconds(s) {
   if (!Number.isFinite(s) || s < 0) return '—';
   if (s === 0) return '0m';
   if (s < 60) return '<1m';
-  const DAY = 28800; // assumes an 8-hour working day (Jira default)
-  const d = Math.floor(s / DAY);
-  const h = Math.floor((s % DAY) / 3600);
+  const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const parts = [];
-  if (d) parts.push(d + 'd');
   if (h) parts.push(h + 'h');
   if (m) parts.push(m + 'm');
   return parts.join(' ');
+}
+
+// rows: [{ idx, prio, cat, statusName, rem, log }]. prio: higher number = higher
+// priority. Ascending = low -> high. Missing numeric values always sort last.
+function sortRows(rows, col, dir) {
+  const sign = dir === 'desc' ? -1 : 1;
+  const cmp = (a, b) => {
+    let r = 0;
+    if (col === 'status') {
+      r = a.cat - b.cat || String(a.statusName).localeCompare(String(b.statusName));
+    } else if (col === 'priority') {
+      r = a.prio - b.prio;
+    } else if (col === 'remaining' || col === 'logged') {
+      const k = col === 'remaining' ? 'rem' : 'log';
+      const av = a[k];
+      const bv = b[k];
+      const an = typeof av !== 'number';
+      const bn = typeof bv !== 'number';
+      if (an || bn) return an && bn ? a.idx - b.idx : an ? 1 : -1;
+      r = av - bv;
+    }
+    return r * sign || a.idx - b.idx;
+  };
+  return rows.slice().sort(cmp);
 }
 
 function adfToText(node) {
@@ -106,7 +128,7 @@ function remapClasses(selectedTokens, unselectedTokens, removeSelectedOnly) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { fmtSeconds, adfToText, truncate, buildJql, remapClasses };
+  module.exports = { fmtSeconds, sortRows, adfToText, truncate, buildJql, remapClasses };
 }
 
 // ---------- Browser code ----------
@@ -137,6 +159,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 .upnext-table th, .upnext-table td { text-align: left; padding: var(--ds-space-100, 8px) var(--ds-space-150, 12px); border-bottom: 1px solid var(--ds-border, #0b120e24); vertical-align: top; }
 .upnext-table th { font: var(--ds-font-heading-xxsmall, 653 12px/16px "Atlassian Sans", ui-sans-serif, sans-serif); color: var(--ds-text-subtle, #505258); border-bottom-width: 2px; white-space: nowrap; }
 .upnext-table tbody tr:hover { background: var(--ds-background-neutral-subtle-hovered, #0515240f); }
+.upnext-sort { cursor: pointer; border: 0; background: transparent; padding: 0; margin: 0; font: inherit; color: inherit; display: inline-flex; align-items: center; gap: var(--ds-space-050, 4px); border-radius: var(--ds-radius-small, 4px); }
+.upnext-sort:hover { color: var(--ds-text, #292a2e); }
+.upnext-sort:focus-visible { outline: var(--ds-border-width-focused, 2px) solid var(--ds-border-focused, #4688ec); outline-offset: 2px; }
+.upnext-sort-arrow { font-size: 10px; opacity: 0.5; }
+.upnext-sort-active, .upnext-sort-active .upnext-sort-arrow { color: var(--ds-text, #292a2e); opacity: 1; }
 .upnext-table a { color: var(--ds-link, #1868db); text-decoration: none; }
 .upnext-table a:hover { color: var(--ds-link-pressed, #1558bc); text-decoration: underline; }
 .upnext-prio { display: inline-flex; align-items: center; gap: var(--ds-space-075, 6px); white-space: nowrap; }
@@ -384,21 +411,86 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       body.appendChild(el('div', 'upnext-state' + (isError ? ' upnext-error' : ''), text));
     }
 
-    function renderTable(issues, comments) {
+    let lastData = null;
+    let sortState = { col: 'priority', dir: 'desc' }; // matches the JQL order (highest first)
+    const CAT_ORDER = { new: 0, indeterminate: 1, done: 2 };
+    const COLUMNS = [
+      { label: 'Key' },
+      { label: 'Summary' },
+      { label: 'Priority', col: 'priority' },
+      { label: 'Status', col: 'status' },
+      { label: 'Remaining', col: 'remaining' },
+      { label: 'Logged', col: 'logged' },
+      { label: 'Last comment' },
+    ];
+
+    function toggleSort(col) {
+      sortState = sortState.col === col
+        ? { col: col, dir: sortState.dir === 'asc' ? 'desc' : 'asc' }
+        : { col: col, dir: 'asc' };
+      if (lastData) renderTable(lastData.issues, lastData.comments, col);
+    }
+
+    function renderTable(issues, comments, focusCol) {
+      lastData = { issues: issues, comments: comments };
       body.textContent = '';
       const table = el('table', 'upnext-table');
       const thead = el('thead');
       const hr = el('tr');
-      ['Key', 'Summary', 'Priority', 'Status', 'Remaining', 'Logged', 'Last comment'].forEach((h) => {
-        hr.appendChild(el('th', '', h));
+      COLUMNS.forEach((c) => {
+        const th = el('th');
+        if (c.col) {
+          const active = sortState.col === c.col;
+          th.setAttribute('aria-sort', active ? (sortState.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+          const btn = el('button', 'upnext-sort' + (active ? ' upnext-sort-active' : ''));
+          btn.setAttribute('type', 'button');
+          btn.setAttribute('data-col', c.col);
+          btn.setAttribute('title', 'Sort by ' + c.label.toLowerCase() + ' (low to high / high to low)');
+          btn.appendChild(el('span', '', c.label));
+          const arrow = el('span', 'upnext-sort-arrow', active ? (sortState.dir === 'asc' ? '▲' : '▼') : '↕');
+          arrow.setAttribute('aria-hidden', 'true');
+          btn.appendChild(arrow);
+          btn.addEventListener('click', () => toggleSort(c.col));
+          th.appendChild(btn);
+        } else {
+          th.textContent = c.label;
+        }
+        hr.appendChild(th);
       });
       thead.appendChild(hr);
       table.appendChild(thead);
 
+      // Issues arrive ORDER BY priority DESC, so first-seen priority name = highest.
+      const rank = new Map();
+      issues.forEach((issue) => {
+        const n = issue.fields && issue.fields.priority && issue.fields.priority.name;
+        if (n && !rank.has(n)) rank.set(n, rank.size);
+      });
+      const rows = issues.map((issue, idx) => {
+        const f = issue.fields || {};
+        const pn = f.priority && f.priority.name;
+        const key = (f.status && f.status.statusCategory && f.status.statusCategory.key) || 'new';
+        return {
+          idx: idx,
+          prio: pn ? rank.size - rank.get(pn) : 0,
+          cat: CAT_ORDER[key] !== undefined ? CAT_ORDER[key] : 0,
+          statusName: (f.status && f.status.name) || '',
+          rem: f.timeestimate,
+          log: f.timespent,
+        };
+      });
+      const sorted = sortRows(rows, sortState.col, sortState.dir);
+
+      function timeCell(secs) {
+        return el('td', 'upnext-num', fmtSeconds(secs));
+      }
+
       const tbody = el('tbody');
       let sumRem = 0;
       let sumLog = 0;
-      issues.forEach((issue, i) => {
+      sorted.forEach((row) => {
+        const i = row.idx;
+        const issue = issues[i];
         const f = issue.fields || {};
         const tr = el('tr');
 
@@ -435,8 +527,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           tdS.appendChild(el('span', 'upnext-lozenge upnext-lozenge-' + String(cat).replace(/[^a-z-]/g, ''), f.status.name));
         }
         tr.appendChild(tdS);
-        tr.appendChild(el('td', 'upnext-num', fmtSeconds(f.timeestimate)));
-        tr.appendChild(el('td', 'upnext-num', fmtSeconds(f.timespent)));
+        tr.appendChild(timeCell(f.timeestimate));
+        tr.appendChild(timeCell(f.timespent));
         if (typeof f.timeestimate === 'number') sumRem += f.timeestimate;
         if (typeof f.timespent === 'number') sumLog += f.timespent;
 
@@ -470,6 +562,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       tfoot.appendChild(fr);
       table.appendChild(tfoot);
       body.appendChild(table);
+      if (focusCol) {
+        const b = table.querySelector('button[data-col="' + focusCol + '"]');
+        if (b) b.focus();
+      }
     }
 
     async function load() {
