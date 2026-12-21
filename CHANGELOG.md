@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 - 2026-12-21
+
+- Restyled to match Jira: Atlassian Sans, Jira design tokens for colours, borders and spacing, native-style buttons, table and header, and status lozenges. Dark mode now follows Jira's theme instead of the OS.
+- Sortable Priority, Status, Remaining and Logged columns (click a header to sort low to high, click again to reverse).
+- Durations are shown in hours and minutes only (no days), so totals no longer depend on Jira's working-day length.
+
 ## 0.1.0 - 2026-12-21
 
 Initial release.
