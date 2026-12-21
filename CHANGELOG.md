@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 - 2026-12-21
+
+- Added `@updateURL` and `@downloadURL` so userscript managers pick up new versions automatically.
+- README: Greasemonkey as the primary install route, raw install link and usage notes.
+
 ## 0.2.0 - 2026-12-21
 
 - Restyled to match Jira: Atlassian Sans, Jira design tokens for colours, borders and spacing, native-style buttons, table and header, and status lozenges. Dark mode now follows Jira's theme instead of the OS.
