@@ -5,7 +5,7 @@ Userscript for Jira Cloud (`*.atlassian.net`) that adds an "Up Next" page to the
 ## Install
 
 1. Install [Greasemonkey](https://addons.mozilla.org/en-US/firefox/addon/greasemonkey/) (Firefox).
-   - On Chrome, Edge or Safari, use [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/) instead.
+   - On Chrome, Edge or Safari, use [Violentmonkey](https://violentmonkey.github.io/) instead.
 2. Open the raw script and confirm the install prompt: [upnextjira.user.js](https://raw.githubusercontent.com/samuelmpaynter/upNextJira/main/upnextjira.user.js)
 3. Reload Jira. "Up Next" appears at the top of the left sidebar.
 
